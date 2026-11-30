@@ -99,9 +99,11 @@ record_release() {
   [ "${SOURCE_TAG%.*}" = "$LINE" ] || die "Source $SOURCE_TAG is not of the ${LINE} release line"
 
   [ -f "$CONFIG" ] || echo '{"releases": {}}' > "$CONFIG"
-  # The sources of every platform are the same build, so one platform is enough
+  # The sources of every platform are the same build, so one platform is enough.
+  # A multi-platform image gives the config of each platform, a single-platform one gives its config only.
   local LABELS SOURCES_JSON
-  LABELS=$(docker buildx imagetools inspect --format '{{json .Image}}' "$IMAGE" | jq -c '.["linux/amd64"].config.Labels // {}')
+  LABELS=$(docker buildx imagetools inspect --format '{{json .Image}}' "$IMAGE" \
+    | jq -c '(if has("config") then . else (.["linux/amd64"] // first(.[])) end).config.Labels // {}')
   SOURCES_JSON=$(jq -c --arg prefix "$LABEL_PREFIX." '
     with_entries(select(.key | startswith($prefix)))
     | reduce to_entries[] as $e ({}; ($e.key | ltrimstr($prefix) | split(".")) as $k | .[$k[0]][$k[1]] = $e.value)
@@ -110,10 +112,11 @@ record_release() {
   validate_sources "$SOURCES_JSON"
 
   # latest is recorded only when the release moved it (see release-docker.sh is_newest_release_line)
-  local RELEASE_IMAGE="${IMAGE%:*}" LATEST=false
+  local RELEASE_IMAGE="${IMAGE%:*}" LATEST=false RELEASE_DIGEST
   RELEASE_IMAGE="${RELEASE_IMAGE/\/4testing-//}"
-  [ "$(docker buildx imagetools inspect --format '{{json .Manifest.Digest}}' "${RELEASE_IMAGE}:latest" 2>/dev/null)" = \
-    "$(docker buildx imagetools inspect --format '{{json .Manifest.Digest}}' "${RELEASE_IMAGE}:${RELEASE_VERSION}")" ] && LATEST=true
+  RELEASE_DIGEST=$(docker buildx imagetools inspect --format '{{json .Manifest.Digest}}' "${RELEASE_IMAGE}:${RELEASE_VERSION}" 2>/dev/null) \
+    || die "${RELEASE_IMAGE}:${RELEASE_VERSION} is not published"
+  [ "$(docker buildx imagetools inspect --format '{{json .Manifest.Digest}}' "${RELEASE_IMAGE}:latest" 2>/dev/null)" = "$RELEASE_DIGEST" ] && LATEST=true
 
   # The released services leave the older records of their line (their N.N.N tag now points to this release) and,
   # when the release moved latest, the latest list of every other record. Other lines keep their services: their
