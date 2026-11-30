@@ -39,6 +39,8 @@ env:
   CONFIG: .github/secure-rebuild.json
   # A fork publishes into its own Docker Hub namespace (repository variable DOCKER_NAMESPACE)
   REPO: ${{ vars.DOCKER_NAMESPACE || (github.repository_owner == 'ONLYOFFICE' && 'onlyoffice' || '') }}
+  # Image platforms (repository variable DOCKER_PLATFORMS, e.g. linux/amd64 for a quick test build)
+  PLATFORMS: ${{ vars.DOCKER_PLATFORMS || 'linux/amd64,linux/arm64' }}
   DOCKER_IMAGE_PREFIX: 4testing-apps
 
 jobs:
@@ -151,7 +153,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up QEMU
-        if: ${{ steps.targets.outputs.targets != '' }}
+        if: ${{ steps.targets.outputs.targets != '' && contains(env.PLATFORMS, 'arm64') }}
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
 
       - name: Setup BuildKit with /mnt support
@@ -195,7 +197,7 @@ jobs:
             --set "*.args.PRODUCT_VERSION=${SOURCE_TAG%.*}" \
             --set "*.args.BUILD_NUMBER=${SOURCE_TAG##*.}" \
             --set "*.args.SECURITY_UPGRADE=true" \
-            --set "*.platform=linux/amd64,linux/arm64" \
+            --set "*.platform=${PLATFORMS}" \
             --set "*.secrets=id=github_token,env=GITHUB_TOKEN" \
             --pull --no-cache --sbom=true --provenance=mode=max --push
 
