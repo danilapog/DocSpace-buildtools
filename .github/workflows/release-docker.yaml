@@ -79,3 +79,4 @@ jobs:
           GH_TOKEN: ${{ secrets.TOKEN }}
         run: |
           gh workflow run "offline-release.yml" --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" --field trigger=true
+# registers the workflow in the fork
