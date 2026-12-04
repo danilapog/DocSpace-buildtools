@@ -10,9 +10,15 @@ name: DocSpace Secure Rebuild
 # takes over only its own services; latest of a service stays with the release that moved it last.
 # This workflow, the record file and .github/scripts/secure-rebuild.sh are taken from the default branch;
 # everything else (Dockerfile, build.hcl, installer, smoke tests) from the recorded buildtools commit.
+#
+# Dependencies (npm, NuGet, Maven): Renovate updates them in a secure/<release> branch of Server and Client, which
+# the release creates at the released commit. A rebuild keeps the sources the published image was last built from
+# (its labels), so the weekly run never takes dependency updates back; update_dependencies moves Server and Client
+# to the heads of their secure/<release> branches, reset_dependencies goes back to the released commits. A secure
+# branch may only change dependency files (see secure-rebuild.sh rebuild-sources).
 
 run-name: >-
-  Secure rebuild [${{ inputs.dry_run && 'DRY-RUN' || 'PUBLISH' }}]${{ inputs.release_line && format(' {0}', inputs.release_line) || '' }}
+  Secure rebuild [${{ inputs.dry_run && 'DRY-RUN' || 'PUBLISH' }}]${{ inputs.update_dependencies && ' [DEPENDENCIES]' || '' }}${{ inputs.reset_dependencies && ' [RESET DEPENDENCIES]' || '' }}${{ inputs.release_line && format(' {0}', inputs.release_line) || '' }}
 
 on:
   schedule:
@@ -27,6 +33,14 @@ on:
         type: string
         description: 'Only this release line (ex. 4.1.0). Empty = all recorded lines'
         required: false
+      update_dependencies:
+        type: boolean
+        description: 'Also take the dependency updates of the secure/<release> branches (Server, Client)'
+        default: false
+      reset_dependencies:
+        type: boolean
+        description: 'Go back to the released dependencies (drops the dependency updates already published)'
+        default: false
 
 permissions:
   contents: read
@@ -63,12 +77,27 @@ jobs:
           [ -n "$REPO" ] || { echo "::error::Set the repository variable DOCKER_NAMESPACE: a fork does not publish to onlyoffice"; exit 1; }
           echo "Docker Hub namespace: ${REPO}"
 
+      - name: Login to DockerHub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       - name: Read the recorded releases
         id: plan
         env:
           LINE: ${{ inputs.release_line }}
+          UPDATE: ${{ inputs.update_dependencies || false }}
+          RESET: ${{ inputs.reset_dependencies || false }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           [ -f "$CONFIG" ] || echo '{"releases": {}}' > "$CONFIG"
+          if [ "$UPDATE" = true ] && [ "$RESET" = true ]; then
+            echo "::error::Choose update_dependencies or reset_dependencies, not both"; exit 1
+          fi
+          MODE=keep
+          [ "$UPDATE" = true ] && MODE=update
+          [ "$RESET" = true ] && MODE=reset
           # Each record also gets the owner/name of its buildtools repository for actions/checkout
           RELEASES=$(jq -c --arg line "$LINE" '
             .releases | with_entries(select($line == "" or .value.line == $line))
@@ -78,6 +107,19 @@ jobs:
             [ -z "$LINE" ] || { echo "::error::${LINE} is not recorded in ${CONFIG}"; exit 1; }
             echo "::notice::No releases are recorded in ${CONFIG}, nothing to rebuild"
           fi
+          # The sources to build each release from: what its published image was last built from, the secure branch
+          # heads or the record (MODE). The release image of a service is its 4testing image without the prefix;
+          # the names come from the default branch build.hcl.
+          IMAGES=$(cd install/docker && DOCKER_TAG=none docker buildx bake -f build/build.hcl --print 2>/dev/null \
+            | jq -c '.target | map_values(.tags[0] | sub(":none$"; "") | sub("/4testing-"; "/"))')
+          for RELEASE_TAG in $(jq -r 'keys[]' <<< "$RELEASES"); do
+            RECORD=$(jq -c --arg r "$RELEASE_TAG" '.[$r]' <<< "$RELEASES")
+            SERVICE=$(jq -r 'if (.services | index("onlyoffice-api")) then "onlyoffice-api" else .services[0] end' <<< "$RECORD")
+            IMAGE=$(jq -r --arg s "$SERVICE" '.[$s] // empty' <<< "$IMAGES")
+            [ -n "$IMAGE" ] || { echo "::error::${SERVICE} of ${RELEASE_TAG} is not a target of build.hcl"; exit 1; }
+            SOURCES=$(bash .github/scripts/secure-rebuild.sh rebuild-sources "$RELEASE_TAG" "$RECORD" "${IMAGE}:${RELEASE_TAG}" "$MODE")
+            RELEASES=$(jq -c --arg r "$RELEASE_TAG" --argjson s "$SOURCES" '.[$r] |= (.recorded_sources = .sources | .sources = $s)' <<< "$RELEASES")
+          done
           # Oldest first: the retag of the newest release comes last, as on a regular release.
           # A line is tested with the installer of its newest release.
           ORDER=$(jq -c 'keys | sort_by(split(".") | map(tonumber))' <<< "$RELEASES")
@@ -92,10 +134,14 @@ jobs:
             echo "retag=${ORDER}"
           } >> "$GITHUB_OUTPUT"
           {
-            echo "| Release tag | Line | Source build | latest | Services | Commits |"
-            echo "|---|---|---|---|---|---|"
-            jq -r 'to_entries[] | "| \(.key) | \(.value.line) | \(.value.source_tag) | \(.value.latest | length) | \(.value.services | length) | \(
-              .value.sources | to_entries | map("\(.key) `\(.value.commit[0:10])`") | join(", ")) |"' <<< "$RELEASES"
+            echo "Dependencies: **${MODE}**"
+            echo
+            echo "| Release tag | Line | Source build | latest | Services | Commits | Dependency updates |"
+            echo "|---|---|---|---|---|---|---|"
+            jq -r 'to_entries[] | .value as $r | "| \(.key) | \($r.line) | \($r.source_tag) | \($r.latest | length) | \($r.services | length) | \(
+              $r.sources | to_entries | map("\(.key) `\(.value.commit[0:10])`") | join(", ")) | \(
+              [$r.sources | to_entries[] | select(.value.commit != $r.recorded_sources[.key].commit)
+               | "\(.key) `\(.value.branch)`"] | if length == 0 then "none" else join(", ") end) |"' <<< "$RELEASES"
           } >> "$GITHUB_STEP_SUMMARY"
 
   build:

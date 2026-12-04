@@ -141,6 +141,21 @@ jobs:
               --body "Released \`${RELEASE_VERSION}\` from \`${{ github.event.inputs.source_version }}\`${SERVICES_FILTER:+ (services: \`${SERVICES_FILTER}\`)}. After the merge DocSpace Secure Rebuild rebuilds these services from the recorded commits."
           fi
 
+      # Renovate updates the dependencies of the release in secure/<release> of Server and Client;
+      # DocSpace Secure Rebuild takes them with update_dependencies. SECURE_BRANCH_TOKEN: contents write on both.
+      # It runs after the pull request: an expired token must not keep the release from being recorded.
+      - name: Create the dependency branches
+        env:
+          CONFIG: default-branch/.github/secure-rebuild.json
+          GH_TOKEN: ${{ secrets.SECURE_BRANCH_TOKEN }}
+          RELEASE_VERSION: ${{ github.event.inputs.release_version }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::SECURE_BRANCH_TOKEN is not set: no secure/${RELEASE_VERSION} branches, the rebuild keeps the released dependencies"
+            exit 0
+          fi
+          bash .github/scripts/secure-rebuild.sh create-branches "$RELEASE_VERSION"
+
   trigger-offline-release:
     needs: docker-release
     if: ${{ needs.docker-release.result == 'success' && github.event.inputs.trigger_offline_release == 'true' }}

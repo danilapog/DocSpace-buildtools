@@ -151,8 +151,8 @@ docker compose --env-file .env -f apps.yml -f build/dev/apps.overcome.yml up -d
 | `build_packages.yml` | DEB/RPM packages |
 | `config-build.yml` | Config-triggered builds |
 | `cron-build.yml` | Nightly scheduled builds |
-| `release-docker.yaml` | Production release; records the released services (bake targets), their source commits (read from the image labels) and the services it moved latest for in `.github/secure-rebuild.json` through a PR to the default branch, one record per release tag; released services leave the older records of their line only |
-| `secure-rebuild.yml` | Weekly (and manual, `dry_run`) rebuild of every recorded release from the same commits on fresh base images (`SECURITY_UPGRADE`); each line is tested as a whole, then every service gets its release tags (N.N.N.N, N.N.N, latest) back on the rebuilt image |
+| `release-docker.yaml` | Production release; records the released services (bake targets), their source commits (read from the image labels) and the services it moved latest for in `.github/secure-rebuild.json` through a PR to the default branch, one record per release tag; released services leave the older records of their line only; creates `secure/<release>` in Server and Client for Renovate dependency updates (`SECURE_BRANCH_TOKEN`) |
+| `secure-rebuild.yml` | Weekly (and manual, `dry_run`) rebuild of every recorded release from the same commits on fresh base images (`SECURITY_UPGRADE`); each line is tested as a whole, then every service gets its release tags (N.N.N.N, N.N.N, latest) back on the rebuilt image; rebuilds keep the sources in the published image labels, `update_dependencies` moves Server and Client to their `secure/<release>` heads (dependency files only), `reset_dependencies` goes back to the released commits |
 | `offline-release.yml` | Offline package build |
 | `oci-release.yml` | Container registry release |
 | `readme-update.yml` | Update OS support list in README |
