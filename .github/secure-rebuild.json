@@ -1,8 +1,8 @@
 {
   "releases": {
-    "4.1.0.1": {
-      "line": "4.1.0",
-      "source_tag": "4.1.0.2",
+    "4.2.0.1": {
+      "line": "4.2.0",
+      "source_tag": "4.2.0.3",
       "services": [
         "onlyoffice-ai",
         "onlyoffice-ai-chat",
@@ -71,6 +71,72 @@
         "onlyoffice-telegram",
         "onlyoffice-wait-bin-share"
       ],
+      "sources": {
+        "buildtools": {
+          "branch": "release/v4.2.0",
+          "commit": "cfe19754cfdc89e1c7e9b7eaedd008b77a224206",
+          "repo": "https://github.com/danilapog/DocSpace-buildtools.git"
+        },
+        "campaigns": {
+          "branch": "master",
+          "commit": "6d21ad9284be69fcc790eebf894ebda626abee99",
+          "repo": "https://github.com/ONLYOFFICE/ASC.Web.Campaigns.git"
+        },
+        "client": {
+          "branch": "release/v4.2.0",
+          "commit": "7aa157e150cd9056bd9f22c516a615a75534e895",
+          "repo": "https://github.com/danilapog/DocSpace-client.git"
+        },
+        "plugins": {
+          "branch": "master",
+          "commit": "71409413abd71131f16879c237118bf41a2be540",
+          "repo": "https://github.com/ONLYOFFICE/docspace-plugins.git"
+        },
+        "server": {
+          "branch": "release/v4.2.0",
+          "commit": "b69012ed737fd9f914a80846c8dcd2be948ce98f",
+          "repo": "https://github.com/danilapog/DocSpace-server.git"
+        }
+      }
+    },
+    "4.1.0.1": {
+      "line": "4.1.0",
+      "source_tag": "4.1.0.2",
+      "services": [
+        "onlyoffice-ai",
+        "onlyoffice-ai-chat",
+        "onlyoffice-ai-worker",
+        "onlyoffice-api",
+        "onlyoffice-api-system",
+        "onlyoffice-backup",
+        "onlyoffice-backup-worker",
+        "onlyoffice-bin-share",
+        "onlyoffice-clear-events",
+        "onlyoffice-doceditor",
+        "onlyoffice-dotnet-services",
+        "onlyoffice-files",
+        "onlyoffice-files-worker",
+        "onlyoffice-healthchecks",
+        "onlyoffice-identity-api",
+        "onlyoffice-identity-authorization",
+        "onlyoffice-java-services",
+        "onlyoffice-login",
+        "onlyoffice-management",
+        "onlyoffice-migration-runner",
+        "onlyoffice-node-services",
+        "onlyoffice-notify",
+        "onlyoffice-people-server",
+        "onlyoffice-router",
+        "onlyoffice-sdk",
+        "onlyoffice-socket",
+        "onlyoffice-ssoauth",
+        "onlyoffice-standalone",
+        "onlyoffice-studio",
+        "onlyoffice-studio-notify",
+        "onlyoffice-telegram",
+        "onlyoffice-wait-bin-share"
+      ],
+      "latest": [],
       "sources": {
         "buildtools": {
           "branch": "release/v4.1.0",
