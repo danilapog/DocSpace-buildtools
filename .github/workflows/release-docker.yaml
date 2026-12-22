@@ -80,7 +80,9 @@ jobs:
   secure-rebuild-config:
     name: "Record the release for the secure rebuild"
     needs: docker-release
-    if: ${{ needs.docker-release.result == 'success' }}
+    # Only releases to the namespace of this repository are recorded: the secure rebuild retags that namespace, a trial release to
+    # another namespace must not take services away from the real records
+    if: ${{ needs.docker-release.result == 'success' && github.event.inputs.repo == (vars.DOCKER_NAMESPACE || 'onlyoffice') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
