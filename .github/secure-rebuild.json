@@ -1,17 +1,52 @@
 {
   "releases": {
-    "4.3.5.2": {
+    "4.3.5.3": {
       "line": "4.3.5",
-      "source_tag": "4.3.5.9",
+      "source_tag": "4.3.5.11",
       "services": [
         "onlyoffice-api",
-        "onlyoffice-dotnet-services",
         "onlyoffice-studio"
       ],
       "latest": [
         "onlyoffice-api",
-        "onlyoffice-dotnet-services",
         "onlyoffice-studio"
+      ],
+      "sources": {
+        "buildtools": {
+          "branch": "hotfix/v4.3.5",
+          "commit": "80b488dfcb3d1cb6a96a0713eaf457756cde64ce",
+          "repo": "https://github.com/danilapog/DocSpace-buildtools.git"
+        },
+        "campaigns": {
+          "branch": "master",
+          "commit": "6d21ad9284be69fcc790eebf894ebda626abee99",
+          "repo": "https://github.com/ONLYOFFICE/ASC.Web.Campaigns.git"
+        },
+        "client": {
+          "branch": "hotfix/v4.3.5",
+          "commit": "bf09f3ef6910e83cd82ebc0357eb89fec907a98b",
+          "repo": "https://github.com/danilapog/DocSpace-client.git"
+        },
+        "plugins": {
+          "branch": "master",
+          "commit": "71409413abd71131f16879c237118bf41a2be540",
+          "repo": "https://github.com/ONLYOFFICE/docspace-plugins.git"
+        },
+        "server": {
+          "branch": "hotfix/v4.3.5",
+          "commit": "71681270b84f600c9d06d5d8810568c2ab6adaa6",
+          "repo": "https://github.com/danilapog/DocSpace-server.git"
+        }
+      }
+    },
+    "4.3.5.2": {
+      "line": "4.3.5",
+      "source_tag": "4.3.5.9",
+      "services": [
+        "onlyoffice-dotnet-services"
+      ],
+      "latest": [
+        "onlyoffice-dotnet-services"
       ],
       "sources": {
         "buildtools": {
