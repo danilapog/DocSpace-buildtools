@@ -114,7 +114,23 @@ jobs:
           DOCKER_TAG: ${{ github.event.inputs.source_version }}
           RELEASE_VERSION: ${{ github.event.inputs.release_version }}
           SERVICES_FILTER: ${{ github.event.inputs.services_filter }}
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.repository.default_branch }}
         run: |
+          set -euo pipefail
+          # An open record pull request of this release (an earlier services_filter run not merged yet): its record
+          # is carried over, so this run adds to it instead of force-pushing a branch without it. Only an open one: the
+          # branch of a merged pull request may be stale, the default branch already holds its record.
+          BRANCH="secure-rebuild-config/${RELEASE_VERSION}"
+          if [ -n "$(gh pr list --head "$BRANCH" --base "$BASE" --state open --json number --jq '.[].number')" ]; then
+            git -C default-branch fetch -q --depth 1 origin "refs/heads/${BRANCH}"
+            PENDING=$(git -C default-branch show FETCH_HEAD:.github/secure-rebuild.json | jq -c --arg r "$RELEASE_VERSION" '.releases[$r] // empty')
+            if [ -n "$PENDING" ]; then
+              echo "Carrying over the record of ${RELEASE_VERSION} from the open pull request of ${BRANCH}"
+              jq --arg r "$RELEASE_VERSION" --argjson p "$PENDING" '.releases[$r] = $p' "$CONFIG" > "${CONFIG}.tmp"
+              mv "${CONFIG}.tmp" "$CONFIG"
+            fi
+          fi
           FILTER_TARGETS=()
           [ -z "$SERVICES_FILTER" ] || read -ra FILTER_TARGETS <<< "$SERVICES_FILTER"
           BAKE_PRINT=$(cd install/docker && docker buildx bake -f build/build.hcl --print "${FILTER_TARGETS[@]}" 2>/dev/null)
@@ -130,7 +146,7 @@ jobs:
         run: |
           git add .github/secure-rebuild.json
           if git diff --cached --quiet; then
-            echo "${RELEASE_VERSION} is already recorded"
+            echo "The record file is unchanged (${RELEASE_VERSION} is already recorded, or its images have no source labels)"
             exit 0
           fi
           BRANCH="secure-rebuild-config/${RELEASE_VERSION}"
